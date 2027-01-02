@@ -16,13 +16,13 @@ async function compress(file){
  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.7));
  return blob&&blob.size<file.size?new File([blob],'proof.jpg',{type:'image/jpeg'}):file;
 }
-function exportCsv(rows){
+function exportCsv(rows,from,to){
  const cols=['date','type','name','usdt','price','amount','orderId','utr','status'];
  const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t)||/^\d{10,}$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
  const text=[cols,...rows.map(r=>cols.map(c=>r[c]))].map(l=>l.map(cell).join(',')).join('\n');
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'}));
- a.download='p2p-orders-'+new Date().toLocaleDateString('en-CA')+'.csv';a.click();
+ a.download='p2p-orders-'+(from||'start')+'-to-'+(to||new Date().toLocaleDateString('en-CA'))+'.csv';a.click();
 }
 async function openProof(path){
  const w=window.open('','_blank');
@@ -108,6 +108,7 @@ function Ledger({userId}){
  }
  useEffect(()=>{load()},[]);
  const [side,setSide]=useState('');
+ const [exporting,setExporting]=useState(false);
  const [from,setFrom]=useState('');
  const [to,setTo]=useState('');
  const [sort,setSort]=useState(['date',-1]);
@@ -125,7 +126,7 @@ function Ledger({userId}){
    <div className="logo"><i>₮</i>P2P Ledger</div>
    {[['','▦','All Orders'],['buy','↓','Buy Orders'],['sell','↑','Sell Orders']].map(x=><button key={x[2]} className={side===x[0]?'on':''} onClick={()=>{setSide(x[0]);setPg(1)}}><em>{x[1]}</em>{x[2]}</button>)}
    <div className="gap"/>
-   <button onClick={()=>exportCsv(rows)}><em>⤓</em>Export CSV</button>
+   <button onClick={()=>setExporting(true)}><em>⤓</em>Export CSV</button>
    <button onClick={()=>supabase.auth.signOut()}><em>⏻</em>Log out</button>
   </nav>
   <main>
@@ -144,9 +145,23 @@ function Ledger({userId}){
    <div className="foot"><span className="mut">{show.length?'Showing '+((cur-1)*10+1)+' to '+Math.min(cur*10,show.length)+' of '+show.length+' entries':''}</span>
     <div className="pg"><button disabled={cur===1} onClick={()=>setPg(cur-1)}>Previous</button>{Array.from({length:pages},(_,i)=>i+1).filter(p=>Math.abs(p-cur)<3).map(p=><button key={p} className={p===cur?'on':''} onClick={()=>setPg(p)}>{p}</button>)}<button disabled={cur===pages} onClick={()=>setPg(cur+1)}>Next</button></div></div>
   </section>
+  {exporting&&<ExportBox rows={rows} onClose={()=>setExporting(false)}/>}
   {form&&<OrderForm {...form} rows={rows} userId={userId} onSaved={load} onClose={()=>setForm(null)}/>}
  </main></div>;
 }
+function ExportBox({rows,onClose}){
+ const [from,setFrom]=useState('');
+ const [to,setTo]=useState('');
+ const list=rows.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
+ return <dialog ref={d=>d&&!d.open&&d.showModal()} onCancel={onClose}>
+  <h3>Export CSV</h3>
+  <label>From date<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
+  <label>To date<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label>
+  <p className="mut">{list.length} orders selected. Leave both dates empty to export everything.</p>
+  <div className="row"><button onClick={onClose}>Cancel</button><button disabled={!list.length} onClick={()=>{exportCsv(list,from,to);onClose()}}>Download</button></div>
+ </dialog>;
+}
+
 function Login(){
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
