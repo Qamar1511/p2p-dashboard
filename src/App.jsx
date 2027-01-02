@@ -41,7 +41,7 @@ function OrderForm({type,order,rows,userId,onClose,onSaved}){
  const input=(k,text,t='text')=><label>{text}<input type={t} step="any" value={f[k]} onChange={e=>set(k,e.target.value)}/></label>;
  const upload=(k,text,accept)=><label>{text}<input type="file" accept={accept} onChange={e=>setFiles({...files,[k]:e.target.files[0]})}/></label>;
  async function save(){
-  const o={receipt:'',shot:'',...f,id:order?order.id:String(Date.now()),type};
+  const o={receipt:'',shot:'',chat:'',...f,id:order?order.id:String(Date.now()),type};
   ['name','orderId','utr'].forEach(k=>o[k]=o[k].trim());
   if(!o.date||!o.name||!(o.usdt>0)||!(o.price>0)||!(o.amount>0))return setError('Date, name, USDT, price and amount are required.');
   const dup=rows.find(r=>r.id!==o.id&&((o.utr&&r.utr===o.utr)||(o.orderId&&r.orderId===o.orderId)));
@@ -67,7 +67,7 @@ function OrderForm({type,order,rows,userId,onClose,onSaved}){
   {input('usdt','USDT','number')}{input('price',label(type)+' price (₹ per USDT)','number')}{input('amount',label(type)+' amount (₹)','number')}
   <label>Status<select value={f.status} onChange={e=>set('status',e.target.value)}><option>Completed</option><option>Pending</option><option>Cancelled</option></select></label>
   {input('orderId','Order ID')}{input('utr','RRN / UTR number')}
-  {upload('receipt','Order receipt (photo/PDF)','image/*,application/pdf')}{upload('shot','Payment screenshot','image/*')}
+  {upload('receipt','Order receipt (photo/PDF)','image/*,application/pdf')}{upload('shot','Payment screenshot','image/*')}{upload('chat','Chat screenshot (optional)','image/*')}
   <div className="sell" style={{border:0}}>{error}</div>
   <div className="row"><button onClick={onClose}>Cancel</button><button disabled={busy} onClick={save}>Save</button></div>
  </dialog>;
@@ -78,14 +78,14 @@ function Order({r,i,onEdit,onSaved}){
  const [error,setError]=useState('');
  const remove=async()=>{if(!confirm)return setConfirm(true);const {error}=await supabase.from('orders').delete().eq('id',r.id);
   if(error)return setError('Delete failed');
-  const paths=[r.receipt,r.shot].filter(Boolean);
+  const paths=[r.receipt,r.shot,r.chat].filter(Boolean);
   for(const key of paths)await proofs({action:'delete',key}).catch(()=>{});
   await onSaved()};
  const st=r.status||'Completed';
  return <tr>
   <td>{i}</td><td>{r.orderId||'-'}</td><td className={r.type}>{label(r.type)}</td><td><span className={"av "+r.type}>{r.name.charAt(0).toUpperCase()}</span>{r.name}</td><td>{r.utr||'-'}</td><td>{r.date}</td>
   <td>{n(r.usdt)}</td><td>₹{n(r.price)}</td><td>₹{n(r.amount)}</td><td><span className={'badge '+st}>{st}</span></td>
-  <td>{r.receipt&&<button title="Order receipt" onClick={()=>openProof(r.receipt)}>🧾</button>}{r.shot&&<button title="Payment screenshot" onClick={()=>openProof(r.shot)}>🖼️</button>}</td>
+  <td>{r.receipt&&<button title="Order receipt" onClick={()=>openProof(r.receipt)}>🧾</button>}{r.shot&&<button title="Payment screenshot" onClick={()=>openProof(r.shot)}>🖼️</button>}{r.chat&&<button title="Chat screenshot" onClick={()=>openProof(r.chat)}>💬</button>}</td>
   <td><button onClick={onEdit}>Edit</button><button onClick={remove}>{error||(confirm?'Confirm?':'Delete')}</button></td>
  </tr>;
 }
